@@ -1,0 +1,4 @@
+<nav search_view="search">
+  <view name="platform_health_overview" default="true" />
+  <view name="search" />
+</nav>
