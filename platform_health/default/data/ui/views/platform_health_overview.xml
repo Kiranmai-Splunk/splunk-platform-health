@@ -1,0 +1,112 @@
+<form version="1.1" theme="dark">
+  <label>Platform Health Overview</label>
+  <description>Forwarders, data freshness, license, scheduler and pipeline queues at a glance.</description>
+  <fieldset submitButton="false">
+    <input type="time" token="tr">
+      <label>Time range</label>
+      <default>
+        <earliest>-4h@m</earliest>
+        <latest>now</latest>
+      </default>
+    </input>
+  </fieldset>
+  <row>
+    <panel>
+      <title>Forwarders silent &gt; 15 min</title>
+      <single>
+        <search>
+          <query>index=_internal sourcetype=splunkd group=tcpin_connections earliest=-24h
+| stats latest(_time) as lastSeen by hostname
+| where now()-lastSeen &gt; 900
+| stats count</query>
+        </search>
+        <option name="rangeColors">["0x53a051","0xdc4e41"]</option>
+        <option name="rangeValues">[0]</option>
+        <option name="useColors">1</option>
+      </single>
+    </panel>
+    <panel>
+      <title>License used today (GB)</title>
+      <single>
+        <search>
+          <query>index=_internal source=*license_usage.log* type=Usage earliest=@d
+| stats sum(b) as bytes
+| eval GB=round(bytes/1024/1024/1024,2)
+| fields GB</query>
+        </search>
+      </single>
+    </panel>
+    <panel>
+      <title>Skipped searches (selected range)</title>
+      <single>
+        <search>
+          <query>index=_internal sourcetype=scheduler status=skipped | stats count</query>
+          <earliest>$tr.earliest$</earliest>
+          <latest>$tr.latest$</latest>
+        </search>
+        <option name="rangeColors">["0x53a051","0xf8be34","0xdc4e41"]</option>
+        <option name="rangeValues">[0,10]</option>
+        <option name="useColors">1</option>
+      </single>
+    </panel>
+  </row>
+  <row>
+    <panel>
+      <title>License usage by index (GB/day, last 7 days)</title>
+      <chart>
+        <search>
+          <query>index=_internal source=*license_usage.log* type=Usage earliest=-7d@d
+| eval GB=b/1024/1024/1024
+| timechart span=1d sum(GB) as GB by idx limit=10 useother=true</query>
+        </search>
+        <option name="charting.chart">column</option>
+        <option name="charting.chart.stackMode">stacked</option>
+      </chart>
+    </panel>
+    <panel>
+      <title>Pipeline queue fill % (max)</title>
+      <chart>
+        <search>
+          <query>index=_internal source=*metrics.log* group=queue name IN (parsingqueue, aggqueue, typingqueue, indexqueue)
+| eval fill_pct=round(current_size_kb/max_size_kb*100,1)
+| timechart max(fill_pct) by name</query>
+          <earliest>$tr.earliest$</earliest>
+          <latest>$tr.latest$</latest>
+        </search>
+        <option name="charting.chart">line</option>
+        <option name="charting.axisY.maximumNumber">100</option>
+      </chart>
+    </panel>
+  </row>
+  <row>
+    <panel>
+      <title>Critical sources: freshness vs SLA</title>
+      <table>
+        <search>
+          <query>| tstats latest(_time) as lastTime where index=* earliest=-24h by index sourcetype
+| lookup critical_sources index sourcetype OUTPUT max_delay_min owner
+| where isnotnull(max_delay_min)
+| eval delay_min=round((now()-lastTime)/60,0), status=if(delay_min&gt;max_delay_min,"LATE","OK")
+| convert ctime(lastTime)
+| table status index sourcetype owner lastTime delay_min max_delay_min
+| sort - delay_min</query>
+        </search>
+        <format type="color" field="status">
+          <colorPalette type="map">{"LATE":#DC4E41,"OK":#53A051}</colorPalette>
+        </format>
+      </table>
+    </panel>
+    <panel>
+      <title>Top skipped searches and reasons</title>
+      <table>
+        <search>
+          <query>index=_internal sourcetype=scheduler status=skipped
+| stats count as skipped values(reason) as reasons by app savedsearch_name
+| sort - skipped | head 10</query>
+          <earliest>$tr.earliest$</earliest>
+          <latest>$tr.latest$</latest>
+        </search>
+      </table>
+    </panel>
+  </row>
+</form>
