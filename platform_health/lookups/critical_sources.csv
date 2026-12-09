@@ -1,0 +1,5 @@
+index,sourcetype,max_delay_min,owner
+netfw,acme:firewall,15,network-team
+app_acme,acme:app:json,30,checkout-team
+wineventlog,XmlWinEventLog:Security,20,windows-team
+aws,aws:cloudtrail,60,cloud-team
