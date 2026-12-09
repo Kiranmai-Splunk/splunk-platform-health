@@ -1,0 +1,14 @@
+# Local lab only. Requires accepting the Splunk General Terms via SPLUNK_GENERAL_TERMS
+# and a password you choose in .env (never commit it). Not for production use.
+services:
+  splunk:
+    image: splunk/splunk:latest
+    container_name: ph-lab
+    environment:
+      SPLUNK_START_ARGS: --accept-license
+      SPLUNK_GENERAL_TERMS: ${SPLUNK_GENERAL_TERMS:?set in .env after reading the terms}
+      SPLUNK_PASSWORD: ${SPLUNK_PASSWORD:?set in .env}
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ./platform_health:/opt/splunk/etc/apps/platform_health:ro
